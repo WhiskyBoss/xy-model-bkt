@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XY 模型與 BKT 轉變 XY Model &amp; BKT Transition</title>
+<style>
+:root{--bg:#0c1418;--card:#14222a;--card2:#1a2c36;--ink:#ecf6f8;--mut:#9db8c0;--acc:#ffcf56;--acc2:#2ec4b6;--acc3:#e71d36;--line:#2a4552}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:radial-gradient(1000px 500px at 85% -10%,#14532d 0,transparent 55%),var(--bg);color:var(--ink);line-height:1.55}
+header{padding:28px 18px 8px;max-width:1180px;margin:auto}h1{margin:0;font-size:clamp(1.5rem,4.5vw,2.5rem)}
+.sub{color:var(--mut);max-width:80ch}.wrap{max-width:1180px;margin:auto;padding:14px 18px 30px;display:grid;grid-template-columns:320px 1fr;gap:16px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:.1em 0 .6em;font-size:1.05rem}label{display:block;margin:14px 0 4px;color:var(--mut);font-size:.9rem}
+input[type=range]{width:100%;accent-color:var(--acc)}select{width:100%;padding:9px;border-radius:10px;background:#0e1b22;color:var(--ink);border:1px solid var(--line)}
+.val{color:var(--acc);font-weight:700;font-variant-numeric:tabular-nums}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{background:#22404d;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:.92rem}
+button:hover,button.on{background:var(--acc);color:#2a1c00;border-color:var(--acc);font-weight:700}
+canvas{width:100%;height:auto;display:block;background:#08131a;border:1px solid var(--line);border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:12px}
+.stat{background:#0e1b22;border:1px solid var(--line);border-radius:12px;padding:10px}.stat b{display:block;font-size:1.15rem;color:var(--acc2);font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:.82rem}.note{color:var(--mut);font-size:.9rem}
+.eq{background:#0e1b22;border-left:4px solid var(--acc);padding:10px 12px;border-radius:8px;font-family:Georgia,serif;overflow-x:auto;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--mut)}
+footer{max-width:1180px;margin:auto;padding:0 18px 34px;color:var(--mut);font-size:.86rem}
+</style>
+</head>
+<body>
+<header>
+<h1>🌀 XY 模型與 BKT 轉變</h1>
+<p class="sub">XY Model &amp; BKT Transition — 平面轉子（角度 θ）沒有真正的長程序，卻有準長程序：低溫時渦旋與反渦旋成對束縛（Berezinskii–Kosterlitz–Thouless 相），高溫時渦旋解綁、超流剛性（螺旋模量 Υ）發生普適跳躍 Υ(T<sub>BKT</sub><sup>−</sup>) = 2T<sub>BKT</sub>/π。</p>
+</header>
+<div class="wrap">
+<section class="card" aria-label="控制面板">
+<h2>🎛️ 控制</h2>
+<label for="temp">溫度 T（J/k<sub>B</sub>）：<span class="val" id="tempVal"></span></label>
+<input id="temp" type="range" min="0.10" max="2.00" step="0.01" value="0.70">
+<label for="size">晶格邊長 L（上限 48）</label>
+<select id="size"><option>16</option><option selected>24</option><option>32</option><option>48</option></select>
+<label for="speed">每幀掃描次數：<span class="val" id="speedVal"></span></label>
+<input id="speed" type="range" min="1" max="10" step="1" value="2">
+<label><input type="checkbox" id="showVortices" checked> 標記渦旋（紅 +）／反渦旋（藍 −）</label>
+<div class="btns">
+<button id="toggle">▶ 開始</button>
+<button id="step">單步</button>
+<button id="reset">隨機重置</button>
+<button id="ordered">有序初態</button>
+<button id="pair">植入渦旋對</button>
+<button id="scan">🌡️ 溫度掃描（量 Υ）</button>
+</div>
+<div class="eq">H = −J Σ<sub>⟨ij⟩</sub> cos(θ<sub>i</sub>−θ<sub>j</sub>)<br>
+Υ = (J/N)[⟨Σ<sub>x</sub>cos Δθ⟩ − β⟨(Σ<sub>x</sub>sin Δθ)²⟩]<br>
+T<sub>BKT</sub> ≈ 0.893 J/k<sub>B</sub>（文獻值，近似）</div>
+<p class="note">更新方式：Metropolis 單自旋提議（自適應步寬）＋過鬆弛（over-relaxation）反射掃描交替。渦旋偵測：沿每個基本方格（plaquette）累加包回 (−π,π] 的角度差，除以 2π 即拓撲荷 ±1 或 0。</p>
+</section>
+<main>
+<section class="card">
+<h2>🧭 自旋角度場 θ（色相 = 角度）</h2>
+<canvas id="lattice" width="640" height="640" aria-label="XY 自旋角度場"></canvas>
+<div class="grid" id="stats"></div>
+</section>
+<section class="card" style="margin-top:16px">
+<h2>📈 螺旋模量 Υ(T) 與普適跳躍線 2T/π</h2>
+<canvas id="chart" width="860" height="420" aria-label="螺旋模量對溫度圖"></canvas>
+<p class="note">Υ 與直線 2T/π 的交點估計 T<sub>BKT</sub>（有限尺寸 L 會使跳躍被抹平，交點略偏高；本站掃描為教學示意，取樣有限）。低溫 Υ→J（T→0）；高溫渦旋自由增生，Υ→0，磁化強度 |m| 亦衰減——注意二維 XY 在任何 T&gt;0 都沒有真磁化（Mermin–Wagner），有限晶格的 |m| 只是有限尺寸表象。</p>
+<div id="scanTable"></div>
+</section>
+</main>
+</div>
+<footer><p>免責聲明：本頁為非營利教育用途之教學模型／近似示意。蒙地卡羅結果含統計漲落與有限尺寸效應（L ≤ 48），螺旋模量與渦旋密度僅供定性理解 BKT 物理，不可作為研究級數據。單位取 J = k<sub>B</sub> = 1；T<sub>BKT</sub> ≈ 0.893 為文獻近似值。</p></footer>
+<script>
+"use strict";
+var T_BKT=0.893;
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function wrapAngle(a){while(a>Math.PI)a-=2*Math.PI;while(a<=-Math.PI)a+=2*Math.PI;return a;}
+function createLattice(L,rng,ordered){
+  var th=new Float64Array(L*L);
+  for(var i=0;i<th.length;i++)th[i]=ordered?0:rng()*2*Math.PI;
+  return th;
+}
+function magnetization(th){
+  var sx=0,sy=0;
+  for(var i=0;i<th.length;i++){sx+=Math.cos(th[i]);sy+=Math.sin(th[i]);}
+  return Math.hypot(sx,sy)/th.length;
+}
+function energyPerSpin(th,L){
+  var e=0;
+  for(var y=0;y<L;y++)for(var x=0;x<L;x++){
+    var i=y*L+x;
+    e-=Math.cos(th[i]-th[y*L+((x+1)%L)]);
+    e-=Math.cos(th[i]-th[((y+1)%L)*L+x]);
+  }
+  return e/(L*L);
+}
+/* topological charge of plaquette with lower-left corner (x,y): winding of wrapped diffs */
+function plaquetteCharge(th,L,x,y){
+  var a=th[y*L+x],b=th[y*L+((x+1)%L)],c=th[((y+1)%L)*L+((x+1)%L)],d=th[((y+1)%L)*L+x];
+  var sum=wrapAngle(b-a)+wrapAngle(c-b)+wrapAngle(d-c)+wrapAngle(a-d);
+  return Math.round(sum/(2*Math.PI));
+}
+function countVortices(th,L){
+  var pos=0,neg=0,list=[];
+  for(var y=0;y<L;y++)for(var x=0;x<L;x++){
+    var q=plaquetteCharge(th,L,x,y);
+    if(q>0){pos+=q;list.push({x:x,y:y,q:q});}
+    else if(q<0){neg-=q;list.push({x:x,y:y,q:q});}
+  }
+  return {pos:pos,neg:neg,total:pos+neg,net:pos-neg,density:(pos+neg)/(L*L),list:list};
+}
+/* helicity modulus estimator parts for one configuration (x and y twists averaged) */
+function helicityParts(th,L){
+  var cx=0,sx=0,cy=0,sy=0;
+  for(var y=0;y<L;y++)for(var x=0;x<L;x++){
+    var i=y*L+x,dx=th[y*L+((x+1)%L)]-th[i],dy=th[((y+1)%L)*L+x]-th[i];
+    cx+=Math.cos(dx);sx+=Math.sin(dx);cy+=Math.cos(dy);sy+=Math.sin(dy);
+  }
+  return {cosSum:(cx+cy)/2,sinSumSq:(sx*sx+sy*sy)/2};
+}
+function helicityFromSamples(partsList,L,T){
+  if(!partsList.length)return NaN;
+  var mc=0,ms=0;
+  partsList.forEach(function(p){mc+=p.cosSum;ms+=p.sinSumSq;});
+  mc/=partsList.length;ms/=partsList.length;
+  return (mc-(1/T)*ms)/(L*L);
+}
+function universalJump(T){return 2*T/Math.PI;}
+function metropolisSweep(th,L,T,rng,width){
+  var N=L*L,acc=0;
+  for(var n=0;n<N;n++){
+    var i=Math.floor(rng()*N),x=i%L,y=(i/L)|0,old=th[i];
+    var cand=old+(rng()*2-1)*width;
+    var nb=[th[y*L+((x+1)%L)],th[y*L+((x-1+L)%L)],th[((y+1)%L)*L+x],th[((y-1+L)%L)*L+x]];
+    var dE=0;
+    for(var k=0;k<4;k++)dE+=Math.cos(old-nb[k])-Math.cos(cand-nb[k]);
+    if(dE<=0||rng()<Math.exp(-dE/T)){th[i]=cand;acc++;}
+  }
+  return acc/N;
+}
+/* over-relaxation: reflect spin about local field direction (energy conserving) */
+function overRelaxSweep(th,L){
+  for(var y=0;y<L;y++)for(var x=0;x<L;x++){
+    if(((x+y)&1)!==0)continue;
+    var i=y*L+x;
+    var hx=Math.cos(th[y*L+((x+1)%L)])+Math.cos(th[y*L+((x-1+L)%L)])+
+           Math.cos(th[((y+1)%L)*L+x])+Math.cos(th[((y-1+L)%L)*L+x]);
+    var hy=Math.sin(th[y*L+((x+1)%L)])+Math.sin(th[y*L+((x-1+L)%L)])+
+           Math.sin(th[((y+1)%L)*L+x])+Math.sin(th[((y-1+L)%L)*L+x]);
+    var phi=Math.atan2(hy,hx);
+    th[i]=2*phi-th[i];
+  }
+  for(var y2=0;y2<L;y2++)for(var x2=0;x2<L;x2++){
+    if(((x2+y2)&1)===0)continue;
+    var j=y2*L+x2;
+    var gx=Math.cos(th[y2*L+((x2+1)%L)])+Math.cos(th[y2*L+((x2-1+L)%L)])+
+           Math.cos(th[((y2+1)%L)*L+x2])+Math.cos(th[((y2-1+L)%L)*L+x2]);
+    var gy=Math.sin(th[y2*L+((x2+1)%L)])+Math.sin(th[y2*L+((x2-1+L)%L)])+
+           Math.sin(th[((y2+1)%L)*L+x2])+Math.sin(th[((y2-1+L)%L)*L+x2]);
+    th[j]=2*Math.atan2(gy,gx)-th[j];
+  }
+}
+function plantVortexPair(th,L){
+  /* cores offset by half a spacing so no theta difference is exactly pi */
+  var cx1=Math.floor(L*0.32)+0.5,cy1=Math.floor(L*0.5)+0.5,
+      cx2=Math.floor(L*0.68)+0.5,cy2=cy1;
+  for(var y=0;y<L;y++)for(var x=0;x<L;x++){
+    th[y*L+x]=Math.atan2(y-cy1,x-cx1)-Math.atan2(y-cy2,x-cx2);
+  }
+  return th;
+}
+
+var state={L:24,T:0.70,speed:2,running:false,sweeps:0,width:1.6,
+  rng:mulberry32(20261214),th:null,parts:[],scan:[],scanning:false,showVortices:true,accept:0};
+state.th=createLattice(state.L,state.rng,false);
+var $=function(id){return document.getElementById(id);};
+function fmt(x,d){return isFinite(x)?Number(x).toFixed(d===undefined?3:d):"—";}
+function stepOnce(){
+  state.accept=metropolisSweep(state.th,state.L,state.T,state.rng,state.width);
+  /* adapt proposal width toward ~50% acceptance */
+  if(state.accept>0.55)state.width=Math.min(6.3,state.width*1.08);
+  else if(state.accept<0.35)state.width=Math.max(0.05,state.width*0.92);
+  overRelaxSweep(state.th,state.L);
+  state.sweeps++;
+  if(state.sweeps%2===0){state.parts.push(helicityParts(state.th,state.L));
+    if(state.parts.length>2000)state.parts.shift();}
+}
+function reset(ordered){
+  state.th=createLattice(state.L,state.rng,ordered);
+  state.sweeps=0;state.parts=[];render();
+}
+function drawLattice(){
+  var cv=$("lattice");if(!cv)return;var ctx=null;
+  try{ctx=cv.getContext&&cv.getContext("2d");}catch(e){}
+  if(!ctx)return;
+  var L=state.L,cell=cv.width/L;
+  for(var y=0;y<L;y++)for(var x=0;x<L;x++){
+    var hue=((state.th[y*L+x]%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*360;
+    ctx.fillStyle="hsl("+hue.toFixed(0)+",80%,55%)";
+    ctx.fillRect(x*cell,y*cell,Math.ceil(cell),Math.ceil(cell));
+  }
+  if(state.showVortices){
+    var v=countVortices(state.th,L);
+    v.list.forEach(function(p){
+      var px=(p.x+1)*cell,py=(p.y+1)*cell;
+      ctx.fillStyle=p.q>0?"#e71d36":"#4361ee";
+      ctx.strokeStyle="#fff";ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(px,py,Math.max(5,cell*0.42),0,7);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#fff";ctx.font="bold "+Math.max(10,cell*0.6)+"px system-ui";
+      ctx.fillText(p.q>0?"+":"−",px-4,py+4);
+    });
+  }
+}
+function drawChart(){
+  var cv=$("chart");if(!cv)return;var ctx=null;
+  try{ctx=cv.getContext&&cv.getContext("2d");}catch(e){}
+  if(!ctx)return;
+  var W=cv.width,H=cv.height,Lm=56,Rm=18,Tm=18,Bm=46;
+  var xMin=0.1,xMax=1.8,yMin=0,yMax=1.1;
+  var X=function(t){return Lm+(t-xMin)/(xMax-xMin)*(W-Lm-Rm);};
+  var Y=function(v){return H-Bm-(v-yMin)/(yMax-yMin)*(H-Tm-Bm);};
+  ctx.clearRect(0,0,W,H);ctx.strokeStyle="#24404d";ctx.fillStyle="#9db8c0";ctx.font="13px system-ui";ctx.lineWidth=1;
+  for(var gx=0.2;gx<=1.81;gx+=0.4){ctx.beginPath();ctx.moveTo(X(gx),Tm);ctx.lineTo(X(gx),H-Bm);ctx.stroke();ctx.fillText(gx.toFixed(1),X(gx)-10,H-Bm+20);}
+  for(var gy=0;gy<=1.01;gy+=0.25){ctx.beginPath();ctx.moveTo(Lm,Y(gy));ctx.lineTo(W-Rm,Y(gy));ctx.stroke();ctx.fillText(gy.toFixed(2),Lm-40,Y(gy)+4);}
+  ctx.fillText("T (J/k_B)",W/2-26,H-10);
+  ctx.strokeStyle="#ffcf56";ctx.lineWidth=2;ctx.setLineDash([6,4]);
+  ctx.beginPath();ctx.moveTo(X(xMin),Y(universalJump(xMin)));ctx.lineTo(X(1.7),Y(universalJump(1.7)));ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#ffcf56";ctx.fillText("2T/π 普適跳躍線",X(1.25),Y(universalJump(1.25))-8);
+  ctx.strokeStyle="#e71d36";ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(X(T_BKT),Tm);ctx.lineTo(X(T_BKT),H-Bm);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#e71d36";ctx.fillText("T_BKT≈0.893",X(T_BKT)+6,Tm+14);
+  if(state.scan.length>=2){
+    ctx.strokeStyle="#2ec4b6";ctx.fillStyle="#2ec4b6";ctx.lineWidth=2.5;ctx.beginPath();
+    state.scan.forEach(function(pt,i){var px=X(pt.T),py=Y(Math.max(yMin,Math.min(yMax,pt.Upsilon)));
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+    ctx.stroke();
+    state.scan.forEach(function(pt){ctx.beginPath();ctx.arc(X(pt.T),Y(Math.max(yMin,Math.min(yMax,pt.Upsilon))),3.5,0,7);ctx.fill();});
+    ctx.fillText("● Υ(T) 螺旋模量",Lm+8,Tm+16);
+  }else{ctx.fillStyle="#9db8c0";ctx.fillText("按「溫度掃描」產生 Υ(T) 曲線（示意）",W/2-130,H/2);}
+}
+function render(){
+  $("tempVal").textContent=fmt(state.T,2);$("speedVal").textContent=state.speed;
+  var v=countVortices(state.th,state.L);
+  var ups=state.parts.length>=20?helicityFromSamples(state.parts,state.L,state.T):NaN;
+  var stats=[[fmt(magnetization(state.th)),"|m| 磁化（有限尺寸）"],
+    [fmt(energyPerSpin(state.th,state.L)),"能量/自旋 E/N"],
+    [isFinite(ups)?fmt(ups):"取樣中…","螺旋模量 Υ"],
+    [fmt(universalJump(state.T)),"2T/π"],
+    [v.pos+" / "+v.neg,"渦旋 + / 反渦旋 −"],
+    [fmt(v.density,4),"渦旋密度/方格"],
+    [fmt(state.accept,2),"Metropolis 接受率"],
+    [String(state.sweeps),"累計掃描"]];
+  $("stats").innerHTML=stats.map(function(s){
+    return '<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>';}).join("");
+  drawLattice();drawChart();
+}
+var rafId=null;
+function loop(){
+  if(!state.running)return;
+  for(var i=0;i<state.speed;i++)stepOnce();
+  render();
+  if(typeof requestAnimationFrame==="function")rafId=requestAnimationFrame(loop);
+  else rafId=setTimeout(loop,50);
+}
+function scanPoint(T,equil,measure){
+  var savedT=state.T;state.T=T;var parts=[],ms=[],vs=[],es=[];
+  var i;
+  for(i=0;i<equil;i++){metropolisSweep(state.th,state.L,T,state.rng,state.width);overRelaxSweep(state.th,state.L);}
+  for(i=0;i<measure;i++){
+    metropolisSweep(state.th,state.L,T,state.rng,state.width);overRelaxSweep(state.th,state.L);
+    parts.push(helicityParts(state.th,state.L));
+    ms.push(magnetization(state.th));vs.push(countVortices(state.th,state.L).density);
+    es.push(energyPerSpin(state.th,state.L));
+  }
+  state.T=savedT;
+  function mean(a){return a.reduce(function(s,x){return s+x;},0)/a.length;}
+  return {T:T,Upsilon:helicityFromSamples(parts,state.L,T),m:mean(ms),vortexDensity:mean(vs),e:mean(es)};
+}
+function runScan(){
+  if(state.scanning)return;state.scanning=true;state.scan=[];
+  var temps=[];for(var i=0;i<=16;i++)temps.push(+(0.2+1.4*i/16).toFixed(4));
+  var idx=0;$("scan").textContent="掃描中… 0/"+temps.length;
+  function chunk(){
+    if(idx>=temps.length){state.scanning=false;$("scan").textContent="🌡️ 溫度掃描（量 Υ）";
+      renderScanTable();render();return;}
+    state.scan.push(scanPoint(temps[idx],80,160));idx++;
+    $("scan").textContent="掃描中… "+idx+"/"+temps.length;
+    renderScanTable();drawChart();setTimeout(chunk,0);
+  }
+  chunk();
+}
+function renderScanTable(){
+  if(!state.scan.length){$("scanTable").innerHTML="";return;}
+  var rows=state.scan.map(function(p){
+    return "<tr><td>"+fmt(p.T)+"</td><td>"+fmt(p.Upsilon)+"</td><td>"+fmt(universalJump(p.T))+
+      "</td><td>"+fmt(p.m)+"</td><td>"+fmt(p.vortexDensity,4)+"</td><td>"+fmt(p.e)+"</td></tr>";}).join("");
+  $("scanTable").innerHTML="<table><tr><th>T</th><th>Υ</th><th>2T/π</th><th>|m|</th><th>渦旋密度</th><th>⟨E⟩/N</th></tr>"+rows+"</table>";
+}
+function init(){
+  $("temp").addEventListener("input",function(e){state.T=+e.target.value;state.parts=[];render();});
+  $("size").addEventListener("change",function(e){state.L=Math.min(48,+e.target.value);reset(false);});
+  $("speed").addEventListener("input",function(e){state.speed=+e.target.value;render();});
+  $("showVortices").addEventListener("change",function(e){state.showVortices=e.target.checked;drawLattice();});
+  $("toggle").addEventListener("click",function(){
+    state.running=!state.running;$("toggle").textContent=state.running?"⏸ 暫停":"▶ 開始";
+    $("toggle").classList.toggle("on",state.running);if(state.running)loop();});
+  $("step").addEventListener("click",function(){stepOnce();render();});
+  $("reset").addEventListener("click",function(){reset(false);});
+  $("ordered").addEventListener("click",function(){reset(true);});
+  $("pair").addEventListener("click",function(){plantVortexPair(state.th,state.L);state.parts=[];render();});
+  $("scan").addEventListener("click",runScan);
+  render();
+}
+if(document.getElementById("lattice"))init();else document.addEventListener("DOMContentLoaded",init);
+window.__app={wrapAngle:wrapAngle,createLattice:createLattice,magnetization:magnetization,
+ energyPerSpin:energyPerSpin,plaquetteCharge:plaquetteCharge,countVortices:countVortices,
+ helicityParts:helicityParts,helicityFromSamples:helicityFromSamples,universalJump:universalJump,
+ metropolisSweep:metropolisSweep,overRelaxSweep:overRelaxSweep,plantVortexPair:plantVortexPair,
+ mulberry32:mulberry32,scanPoint:scanPoint,stepOnce:stepOnce,reset:reset,state:state,render:render,T_BKT:T_BKT};
+</script>
+</body>
+</html>
